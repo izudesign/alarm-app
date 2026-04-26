@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>アラーム</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Helvetica Neue', Arial, sans-serif;
+      background: #0f0f0f;
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 16px 80px;
+      gap: 40px;
+    }
+
+    h1 {
+      font-size: 1.2rem;
+      font-weight: 300;
+      letter-spacing: 0.3em;
+      color: #888;
+      text-transform: uppercase;
+    }
+
+    #clock {
+      font-size: 5rem;
+      font-weight: 200;
+      letter-spacing: 0.05em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .add-form {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      max-width: 400px;
+    }
+
+    .add-form .row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .add-form input[type="time"] {
+      flex: 1;
+      font-size: 1.1rem;
+      padding: 12px 14px;
+      background: #1e1e1e;
+      border: 1px solid #333;
+      border-radius: 10px;
+      color: #fff;
+      outline: none;
+      transition: border-color 0.2s;
+      color-scheme: dark;
+    }
+
+    .add-form input[type="time"]:focus {
+      border-color: #555;
+    }
+
+    .add-form input[type="text"] {
+      flex: 1;
+      font-size: 1rem;
+      padding: 12px 14px;
+      background: #1e1e1e;
+      border: 1px solid #333;
+      border-radius: 10px;
+      color: #fff;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .add-form input[type="text"]::placeholder {
+      color: #555;
+    }
+
+    .add-form input[type="text"]:focus {
+      border-color: #555;
+    }
+
+    .btn-add {
+      width: 100%;
+      padding: 14px;
+      font-size: 1rem;
+      font-weight: 500;
+      background: #fff;
+      color: #0f0f0f;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.2s;
+    }
+
+    .btn-add:active {
+      transform: scale(0.97);
+    }
+
+    .btn-add:hover {
+      opacity: 0.9;
+    }
+
+    #alarmList {
+      list-style: none;
+      width: 100%;
+      max-width: 400px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .empty-state {
+      color: #444;
+      font-size: 0.95rem;
+      text-align: center;
+      padding: 24px 0;
+      letter-spacing: 0.05em;
+    }
+
+    .alarm-card {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      transition: border-color 0.3s;
+    }
+
+    .alarm-card.disabled {
+      opacity: 0.45;
+    }
+
+    .alarm-info {
+      flex: 1;
+    }
+
+    .alarm-time {
+      font-size: 2.2rem;
+      font-weight: 200;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.03em;
+      line-height: 1;
+    }
+
+    .alarm-label {
+      font-size: 0.82rem;
+      color: #666;
+      margin-top: 4px;
+      letter-spacing: 0.04em;
+    }
+
+    .alarm-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    /* Toggle switch */
+    .toggle {
+      position: relative;
+      width: 44px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+
+    .toggle input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      position: absolute;
+    }
+
+    .toggle-track {
+      position: absolute;
+      inset: 0;
+      background: #333;
+      border-radius: 13px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .toggle-track::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 20px;
+      height: 20px;
+      background: #666;
+      border-radius: 50%;
+      transition: transform 0.2s, background 0.2s;
+    }
+
+    .toggle input:checked + .toggle-track {
+      background: #4a9eff22;
+      border: 1px solid #4a9eff66;
+    }
+
+    .toggle input:checked + .toggle-track::after {
+      transform: translateX(18px);
+      background: #4a9eff;
+    }
+
+    .btn-delete {
+      background: none;
+      border: none;
+      color: #444;
+      font-size: 1.3rem;
+      cursor: pointer;
+      padding: 4px;
+      line-height: 1;
+      transition: color 0.15s;
+    }
+
+    .btn-delete:hover {
+      color: #e03c3c;
+    }
+
+    /* Overlay */
+    #overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 10, 10, 0.97);
+      z-index: 100;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 32px;
+    }
+
+    #overlay.visible {
+      display: flex;
+    }
+
+    .overlay-label {
+      font-size: 1rem;
+      font-weight: 300;
+      letter-spacing: 0.3em;
+      color: #888;
+      text-transform: uppercase;
+    }
+
+    .overlay-time {
+      font-size: 6rem;
+      font-weight: 200;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.05em;
+      color: #e03c3c;
+      animation: pulse 1s infinite;
+    }
+
+    .overlay-alarm-label {
+      font-size: 1.1rem;
+      color: #aaa;
+      letter-spacing: 0.1em;
+      min-height: 1.5em;
+    }
+
+    .overlay-buttons {
+      display: flex;
+      gap: 16px;
+      margin-top: 8px;
+    }
+
+    .btn-snooze {
+      padding: 14px 32px;
+      font-size: 1rem;
+      font-weight: 500;
+      background: #1e1e1e;
+      color: #fff;
+      border: 1px solid #333;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: transform 0.1s, border-color 0.2s;
+    }
+
+    .btn-snooze:hover {
+      border-color: #555;
+    }
+
+    .btn-snooze:active {
+      transform: scale(0.96);
+    }
+
+    .btn-dismiss {
+      padding: 14px 32px;
+      font-size: 1rem;
+      font-weight: 500;
+      background: #fff;
+      color: #0f0f0f;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.2s;
+    }
+
+    .btn-dismiss:hover {
+      opacity: 0.9;
+    }
+
+    .btn-dismiss:active {
+      transform: scale(0.96);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+  </style>
+</head>
+<body>
+  <h1>Alarm</h1>
+
+  <div id="clock">--:--:--</div>
+
+  <div class="add-form">
+    <div class="row">
+      <input type="time" id="timeInput">
+      <input type="text" id="labelInput" placeholder="ラベル（任意）" maxlength="30">
+    </div>
+    <button class="btn-add" id="btnAdd">アラームを追加</button>
+  </div>
+
+  <ul id="alarmList"></ul>
+
+  <div id="overlay">
+    <div class="overlay-label">アラーム</div>
+    <div class="overlay-time" id="overlayTime">00:00</div>
+    <div class="overlay-alarm-label" id="overlayLabel"></div>
+    <div class="overlay-buttons">
+      <button class="btn-snooze" id="btnSnooze">スヌーズ（5分）</button>
+      <button class="btn-dismiss" id="btnDismiss">解除</button>
+    </div>
+  </div>
+
+  <script>
+    let alarms = [];
+    let audioCtx = null;
+    let beepInterval = null;
+    let firingId = null;
+    let firedThisMinute = new Set();
+    let lastMinute = -1;
+
+    function pad(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function nowHHMM() {
+      const d = new Date();
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function loadAlarms() {
+      try {
+        alarms = JSON.parse(localStorage.getItem('alarms')) || [];
+      } catch {
+        alarms = [];
+      }
+    }
+
+    function saveAlarms() {
+      localStorage.setItem('alarms', JSON.stringify(alarms));
+    }
+
+    function renderAlarms() {
+      const list = document.getElementById('alarmList');
+      list.innerHTML = '';
+
+      if (alarms.length === 0) {
+        list.innerHTML = '<li class="empty-state">アラームが設定されていません</li>';
+        return;
+      }
+
+      alarms.forEach(alarm => {
+        const li = document.createElement('li');
+        li.className = 'alarm-card' + (alarm.enabled ? '' : ' disabled');
+        li.dataset.id = alarm.id;
+
+        li.innerHTML = `
+          <div class="alarm-info">
+            <div class="alarm-time">${alarm.time}</div>
+            ${alarm.label ? `<div class="alarm-label">${escapeHtml(alarm.label)}</div>` : ''}
+          </div>
+          <div class="alarm-actions">
+            <label class="toggle">
+              <input type="checkbox" ${alarm.enabled ? 'checked' : ''} data-toggle="${alarm.id}">
+              <span class="toggle-track"></span>
+            </label>
+            <button class="btn-delete" data-delete="${alarm.id}" title="削除">×</button>
+          </div>
+        `;
+        list.appendChild(li);
+      });
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function addAlarm(time, label) {
+      const id = Date.now().toString();
+      alarms.push({ id, time, label: label.trim(), enabled: true });
+      alarms.sort((a, b) => a.time.localeCompare(b.time));
+      saveAlarms();
+      renderAlarms();
+    }
+
+    function deleteAlarm(id) {
+      alarms = alarms.filter(a => a.id !== id);
+      saveAlarms();
+      renderAlarms();
+    }
+
+    function toggleAlarm(id) {
+      const alarm = alarms.find(a => a.id === id);
+      if (alarm) {
+        alarm.enabled = !alarm.enabled;
+        saveAlarms();
+        renderAlarms();
+      }
+    }
+
+    function updateClock() {
+      const d = new Date();
+      document.getElementById('clock').textContent =
+        `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function checkAlarms() {
+      const d = new Date();
+      const currentMinute = d.getMinutes() + d.getHours() * 60;
+
+      if (currentMinute !== lastMinute) {
+        firedThisMinute.clear();
+        lastMinute = currentMinute;
+      }
+
+      if (firingId !== null) return;
+
+      const hhmm = nowHHMM();
+      for (const alarm of alarms) {
+        if (alarm.enabled && alarm.time === hhmm && !firedThisMinute.has(alarm.id)) {
+          firedThisMinute.add(alarm.id);
+          fireAlarm(alarm.id);
+          break;
+        }
+      }
+    }
+
+    function fireAlarm(id) {
+      firingId = id;
+      const alarm = alarms.find(a => a.id === id);
+      document.getElementById('overlayTime').textContent = alarm ? alarm.time : '--:--';
+      document.getElementById('overlayLabel').textContent = (alarm && alarm.label) ? alarm.label : '';
+      document.getElementById('overlay').classList.add('visible');
+      startBeepLoop();
+    }
+
+    function snoozeAlarm() {
+      stopBeepLoop();
+      document.getElementById('overlay').classList.remove('visible');
+
+      if (firingId !== null) {
+        const alarm = alarms.find(a => a.id === firingId);
+        if (alarm) {
+          const [h, m] = alarm.time.split(':').map(Number);
+          const totalMins = (h * 60 + m + 5) % (24 * 60);
+          const nh = Math.floor(totalMins / 60);
+          const nm = totalMins % 60;
+          alarm.time = `${pad(nh)}:${pad(nm)}`;
+          firedThisMinute.delete(firingId);
+          saveAlarms();
+          renderAlarms();
+        }
+      }
+      firingId = null;
+    }
+
+    function dismissAlarm() {
+      stopBeepLoop();
+      document.getElementById('overlay').classList.remove('visible');
+      firingId = null;
+    }
+
+    function initAudioCtx() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playBeep() {
+      initAudioCtx();
+      const offsets = [0, 0.35, 0.70];
+      offsets.forEach(offset => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.5, audioCtx.currentTime + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + offset + 0.25);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + offset);
+        osc.stop(audioCtx.currentTime + offset + 0.3);
+      });
+    }
+
+    function startBeepLoop() {
+      playBeep();
+      beepInterval = setInterval(playBeep, 2000);
+    }
+
+    function stopBeepLoop() {
+      clearInterval(beepInterval);
+      beepInterval = null;
+    }
+
+    // Event: Add alarm
+    document.getElementById('btnAdd').addEventListener('click', () => {
+      initAudioCtx();
+      const timeVal = document.getElementById('timeInput').value;
+      const labelVal = document.getElementById('labelInput').value;
+      if (!timeVal) return;
+      addAlarm(timeVal, labelVal);
+      document.getElementById('labelInput').value = '';
+    });
+
+    // Enter key on label input
+    document.getElementById('labelInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') document.getElementById('btnAdd').click();
+    });
+
+    // Event delegation for toggle / delete
+    document.getElementById('alarmList').addEventListener('click', e => {
+      const toggleId = e.target.dataset.toggle;
+      const deleteId = e.target.closest('[data-delete]')?.dataset.delete;
+      if (toggleId) toggleAlarm(toggleId);
+      else if (deleteId) deleteAlarm(deleteId);
+    });
+
+    // Overlay buttons
+    document.getElementById('btnSnooze').addEventListener('click', snoozeAlarm);
+    document.getElementById('btnDismiss').addEventListener('click', dismissAlarm);
+
+    // Tick loop
+    setInterval(() => {
+      updateClock();
+      checkAlarms();
+    }, 1000);
+
+    // Init
+    loadAlarms();
+    renderAlarms();
+    updateClock();
+  </script>
+</body>
+</html>
